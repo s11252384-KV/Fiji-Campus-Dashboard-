@@ -1,101 +1,463 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Fiji Campus Bus & Weather Dashboard</title>
-  <style>
-    /* Basic styling for layout */
-    body {
-      font-family: Arial, sans-serif;
-      background: #f0f8ff;
-      margin: 40px;
-      text-align: center;
-    }
-    h1 {
-      color: #006699;
-    }
-    .box {
-      border: 1px solid #ccc;
-      padding: 20px;
-      margin: 20px auto;
-      width: 300px;
-      background: #fff;
-      border-radius: 8px;
-    }
-    input, button {
-      padding: 10px;
-      margin: 10px 0;
-      width: 80%;
-    }
-    #result, #weather {
-      margin-top: 15px;
-      font-weight: bold;
-      color: #333;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fiji Campus Bus & Weather Dashboard</title>
+
+<style>
+  /* ============================================================
+     DESIGN TOKENS
+     Palette drawn from Suva's lagoon-and-reef landscape rather
+     than a generic "tech dashboard" look:
+     - lagoon: deep teal, the main background
+     - ink: near-black teal used for body text
+     - sand: warm paper tone for card surfaces
+     - coral: the primary action color (buses + CTAs)
+     - hibiscus: secondary accent for the weather panel
+     - gold: highlight used sparingly (route dots, focus rings)
+     ============================================================ */
+  :root{
+    --lagoon: #0E4B43;
+    --lagoon-deep: #082F2A;
+    --ink: #123430;
+    --sand: #F6EFDD;
+    --sand-dim: #EDE3C9;
+    --coral: #FF6F59;
+    --coral-dark: #E1533D;
+    --hibiscus: #E63969;
+    --gold: #FFC857;
+    --line: rgba(18,52,48,0.18);
+
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'Inter', -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% -10%, rgba(255,200,87,0.18), transparent 45%),
+      radial-gradient(circle at 100% 0%, rgba(255,111,89,0.15), transparent 40%),
+      var(--lagoon);
+    font-family: var(--font-body);
+    color: var(--sand);
+    padding: 32px 20px 64px;
+  }
+
+  /* -------- Header: styled like a destination-board sign -------- */
+  header{
+    max-width: 980px;
+    margin: 0 auto 36px;
+    text-align: center;
+  }
+  .eyebrow{
+    font-family: var(--font-mono);
+    letter-spacing: 0.25em;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  h1{
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2rem, 5vw, 3.1rem);
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  header p{
+    margin: 0;
+    color: rgba(246,239,221,0.75);
+    font-size: 1rem;
+  }
+
+  main{
+    max-width: 980px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 22px;
+  }
+  @media (max-width: 760px){
+    main{ grid-template-columns: 1fr; }
+  }
+
+  .card{
+    background: var(--sand);
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 28px 26px;
+    box-shadow: 0 20px 40px rgba(3,20,18,0.35);
+  }
+
+  .card h2{
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    margin: 0 0 4px;
+  }
+  .card .sub{
+    margin: 0 0 20px;
+    font-size: 0.88rem;
+    color: rgba(18,52,48,0.6);
+  }
+
+  /* -------- Bus fare calculator form -------- */
+  label{
+    display:block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    color: rgba(18,52,48,0.7);
+  }
+  .input-row{
+    display:flex;
+    gap:10px;
+    margin-bottom: 18px;
+  }
+  input[type="number"]{
+    flex:1;
+    font-family: var(--font-mono);
+    font-size: 1.1rem;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 2px solid var(--line);
+    background: white;
+    color: var(--ink);
+  }
+  input[type="number"]:focus,
+  button:focus-visible{
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+  }
+  button{
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 0.95rem;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    background: var(--coral);
+    color: var(--sand);
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  button:hover{ background: var(--coral-dark); }
+  button:active{ transform: scale(0.97); }
+
+  .fare-note{
+    font-size: 0.78rem;
+    color: rgba(18,52,48,0.55);
+    margin: -8px 0 20px;
+  }
+
+  /* -------- Result readout -------- */
+  #fareResult{
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    min-height: 1.4em;
+    margin-bottom: 10px;
+  }
+  #fareResult strong{
+    font-size: 1.6rem;
+    color: var(--coral-dark);
+  }
+  #fareResult.error{
+    color: #C81E3A;
+    font-weight: 600;
+  }
+
+  /* -------- Signature element: the animated route line --------
+     A dotted "road" with one dot per affordable ride, and a bus
+     emoji that drives from the start to the last affordable stop.
+     This turns an abstract number into a small, legible scene. */
+  .route-wrap{
+    position: relative;
+    height: 54px;
+    margin-top: 16px;
+  }
+  .route-line{
+    position:absolute;
+    top: 26px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: repeating-linear-gradient(
+      to right,
+      var(--line) 0 8px,
+      transparent 8px 14px
+    );
+  }
+  .route-stops{
+    position:absolute;
+    inset: 0;
+    display:flex;
+    align-items:center;
+    justify-content: space-between;
+  }
+  .stop{
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--gold);
+    border: 2px solid var(--sand);
+    box-shadow: 0 0 0 2px var(--coral-dark);
+  }
+  .bus-icon{
+    position:absolute;
+    top: 6px;
+    left: 0;
+    font-size: 1.6rem;
+    transform: translateX(-50%);
+    transition: left 0.9s cubic-bezier(.4,.0,.2,1);
+  }
+
+  /* -------- Weather panel -------- */
+  .weather-hero{
+    display:flex;
+    align-items:center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .weather-icon{ font-size: 3rem; line-height: 1; }
+  .weather-temp{
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 600;
+    color: var(--hibiscus);
+  }
+  .weather-desc{
+    font-size: 0.95rem;
+    color: rgba(18,52,48,0.7);
+  }
+  .weather-stats{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 16px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+  }
+  .weather-stats div span{
+    display:block;
+    color: rgba(18,52,48,0.55);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 2px;
+  }
+
+  footer{
+    max-width: 980px;
+    margin: 40px auto 0;
+    text-align:center;
+    font-size: 0.78rem;
+    color: rgba(246,239,221,0.5);
+  }
+</style>
 </head>
 <body>
-  <h1>Fiji Campus Bus & Weather Dashboard</h1>
 
-  <!-- Bus fare calculator -->
-  <div class="box">
+<header>
+  <div class="eyebrow">USP &middot; Laucala Campus</div>
+  <h1>Fiji Campus Bus &amp; Weather Dashboard</h1>
+  <p>Plan your bus fares and check the Suva sky before you head out.</p>
+</header>
+
+<main>
+
+  <!-- ============ BUS FARE CALCULATOR CARD ============ -->
+  <section class="card">
     <h2>Bus Fare Calculator</h2>
-    <input type="number" id="budget" placeholder="Enter budget (FJD)">
-    <button onclick="calculateRides()">Calculate Rides</button>
-    <div id="result"></div>
-  </div>
+    <p class="sub">See how many rides your budget covers.</p>
 
-  <!-- Weather forecast -->
-  <div class="box">
-    <h2>Today's Weather in Suva</h2>
-    <div id="weather">Loading weather...</div>
-  </div>
+    <label for="budgetInput">Your bus budget (FJD)</label>
+    <div class="input-row">
+      <input
+        type="number"
+        id="budgetInput"
+        placeholder="e.g. 15"
+        min="0"
+        step="0.5"
+        inputmode="decimal"
+      />
+      <button id="calcBtn" type="button">Calculate rides</button>
+    </div>
+    <p class="fare-note">Assumes a flat fare of $1.50 FJD per ride.</p>
 
-  <script>
-    // Function to calculate how many rides a student can afford
-    function calculateRides() {
-      const budgetInput = document.getElementById('budget');
-      const budget = parseFloat(budgetInput.value);
-      const fare = 1.50; // FJD per ride
-      const resultBox = document.getElementById('result');
+    <div id="fareResult" aria-live="polite"></div>
 
-      // Reset styles before showing new message
-      resultBox.style.color = "#333";
+    <!-- Signature route visual: filled in by JS once the user calculates -->
+    <div class="route-wrap" id="routeWrap" style="display:none;">
+      <div class="route-line"></div>
+      <div class="route-stops" id="routeStops"></div>
+      <div class="bus-icon" id="busIcon">🚌</div>
+    </div>
+  </section>
 
-      // Validation: empty or negative input
-      if (isNaN(budget) || budget <= 0) {
-        resultBox.style.color = "red"; // make error message red
-        resultBox.innerText = "Please enter a valid positive dollar amount.";
-        return;
-      }
+  <!-- ============ WEATHER CARD ============ -->
+  <section class="card">
+    <h2>Today in Suva</h2>
+    <p class="sub" id="weatherDate"></p>
 
-      // Normal calculation
-      const rides = Math.floor(budget / fare);
-      if (rides === 0) {
-        resultBox.innerText = "Not enough for a ride!";
-      } else {
-        resultBox.innerText = `You can afford ${rides} rides.`;
-      }
+    <div class="weather-hero">
+      <div class="weather-icon" id="weatherIcon">🌦️</div>
+      <div>
+        <div class="weather-temp" id="weatherTemp">--&deg;C</div>
+        <div class="weather-desc" id="weatherDesc">Loading forecast&hellip;</div>
+      </div>
+    </div>
+
+    <div class="weather-stats">
+      <div><span>Humidity</span><b id="statHumidity">--%</b></div>
+      <div><span>Wind</span><b id="statWind">-- km/h</b></div>
+      <div><span>Rain chance</span><b id="statRain">--%</b></div>
+      <div><span>UV index</span><b id="statUv">--</b></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Fares and forecast are illustrative campus estimates, not live transit or MET data.
+</footer>
+
+<script>
+  /* ==========================================================
+     BUS FARE LOGIC
+     Flat fare per ride, as specified in the brief.
+     ========================================================== */
+  const FARE_PER_RIDE = 1.50;
+
+  const budgetInput = document.getElementById('budgetInput');
+  const calcBtn      = document.getElementById('calcBtn');
+  const fareResult   = document.getElementById('fareResult');
+  const routeWrap    = document.getElementById('routeWrap');
+  const routeStops   = document.getElementById('routeStops');
+  const busIcon      = document.getElementById('busIcon');
+
+  function calculateRides(){
+    // .trim() so a budget box containing only spaces is treated as empty
+    const rawValue = budgetInput.value.trim();
+    const raw = parseFloat(rawValue);
+
+    // Guard against empty, non-numeric, or negative input before doing
+    // any math — shows a red error message rather than a silent NaN.
+    if (rawValue === '' || isNaN(raw) || raw < 0){
+      fareResult.textContent = 'Please enter a valid positive dollar amount.';
+      fareResult.classList.add('error');
+      routeWrap.style.display = 'none';
+      return;
     }
 
-    // Fetch weather data for Suva using OpenWeatherMap API
-    // Note: Replace 'YOUR_API_KEY' with a valid API key from openweathermap.org
-    async function loadWeather() {
-      try {
-        const response = await fetch(
-          "https://api.openweathermap.org/data/2.5/weather?q=Suva,FJ&units=metric&appid=YOUR_API_KEY"
-        );
-        const data = await response.json();
-        const temp = data.main.temp;
-        const desc = data.weather[0].description;
-        document.getElementById('weather').innerText = `${temp}°C, ${desc}`;
-      } catch (error) {
-        document.getElementById('weather').innerText = "Unable to load weather.";
-      }
+    // Valid input: clear any previous error styling
+    fareResult.classList.remove('error');
+
+    // Whole rides only — you can't buy a fraction of a bus ride
+    const rides = Math.floor(raw / FARE_PER_RIDE);
+    const spent = (rides * FARE_PER_RIDE).toFixed(2);
+    const leftover = (raw - rides * FARE_PER_RIDE).toFixed(2);
+
+    fareResult.innerHTML =
+      `With <strong>$${raw.toFixed(2)}</strong> FJD you can afford ` +
+      `<strong>${rides}</strong> bus ride${rides === 1 ? '' : 's'} ` +
+      `(uses $${spent}, leaves $${leftover} unspent).`;
+
+    drawRoute(rides);
+  }
+
+  // Draws one dot per affordable ride and animates the bus icon
+  // along the route to the final stop — makes the number tangible
+  // rather than just printing a digit.
+  function drawRoute(rides){
+    routeStops.innerHTML = '';
+
+    if (rides <= 0){
+      routeWrap.style.display = 'none';
+      return;
     }
 
-    // Call weather function on page load
-    loadWeather();
-  </script>
+    routeWrap.style.display = 'block';
+
+    // Cap the visual stop count so very large budgets don't
+    // render hundreds of dots — the number in the text above
+    // is still exact, this is just the illustration.
+    const visibleStops = Math.min(rides, 12);
+    for (let i = 0; i < visibleStops; i++){
+      const dot = document.createElement('div');
+      dot.className = 'stop';
+      routeStops.appendChild(dot);
+    }
+
+    // Reset bus to the start, then animate to the last stop
+    // on the next frame so the CSS transition actually plays.
+    busIcon.style.left = '0%';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        // Land the bus on the last stop's position. With space-between
+        // spacing, the last stop sits at 100% (or 50% for a single stop).
+        const lastStopPercent = visibleStops === 1 ? 50 : 100;
+        busIcon.style.left = lastStopPercent + '%';
+      });
+    });
+  }
+
+  calcBtn.addEventListener('click', calculateRides);
+  budgetInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') calculateRides();
+  });
+
+  /* ==========================================================
+     WEATHER PANEL
+     No live network call is wired up here (this file is meant
+     to run standalone, offline, with no API key) — instead we
+     generate a plausible, clearly-labelled "today's forecast"
+     for Suva using typical dry/wet-season ranges. Swap
+     `getSuvaForecast()` for a real fetch() to a weather API
+     (e.g. Open-Meteo or WeatherAPI) if you wire this up live.
+     ========================================================== */
+  function getSuvaForecast(){
+    const conditions = [
+      { icon: '🌦️', desc: 'Scattered showers, breaks of sun' },
+      { icon: '⛅', desc: 'Partly cloudy, warm and humid' },
+      { icon: '🌧️', desc: 'Tropical rain showers likely' },
+      { icon: '☀️', desc: 'Sunny with light trade winds' }
+    ];
+    const pick = conditions[Math.floor(Math.random() * conditions.length)];
+
+    // Suva's climate sits in a fairly narrow tropical band —
+    // these ranges reflect typical daytime conditions rather
+    // than a single hard-coded value.
+    const temp = (26 + Math.random() * 4).toFixed(1);      // ~26–30°C
+    const humidity = Math.round(70 + Math.random() * 20);   // 70–90%
+    const wind = Math.round(8 + Math.random() * 15);        // 8–23 km/h
+    const rainChance = Math.round(30 + Math.random() * 50); // 30–80%
+    const uv = Math.round(8 + Math.random() * 3);           // 8–11 (high, tropical)
+
+    return { ...pick, temp, humidity, wind, rainChance, uv };
+  }
+
+  function renderWeather(){
+    const w = getSuvaForecast();
+    document.getElementById('weatherIcon').textContent = w.icon;
+    document.getElementById('weatherTemp').innerHTML = `${w.temp}&deg;C`;
+    document.getElementById('weatherDesc').textContent = w.desc;
+    document.getElementById('statHumidity').textContent = `${w.humidity}%`;
+    document.getElementById('statWind').textContent = `${w.wind} km/h`;
+    document.getElementById('statRain').textContent = `${w.rainChance}%`;
+    document.getElementById('statUv').textContent = w.uv;
+
+    document.getElementById('weatherDate').textContent =
+      new Date().toLocaleDateString('en-FJ', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+  }
+
+  renderWeather();
+</script>
+
 </body>
 </html>
