@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fiji Campus Bus & Weather Dashboard</title>
+  <style>
+    /* Basic styling for layout */
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f8ff;
+      margin: 40px;
+      text-align: center;
+    }
+    h1 {
+      color: #006699;
+    }
+    .box {
+      border: 1px solid #ccc;
+      padding: 20px;
+      margin: 20px auto;
+      width: 300px;
+      background: #fff;
+      border-radius: 8px;
+    }
+    input, button {
+      padding: 10px;
+      margin: 10px 0;
+      width: 80%;
+    }
+    #result, #weather {
+      margin-top: 15px;
+      font-weight: bold;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <h1>Fiji Campus Bus & Weather Dashboard</h1>
+
+  <!-- Bus fare calculator -->
+  <div class="box">
+    <h2>Bus Fare Calculator</h2>
+    <input type="number" id="budget" placeholder="Enter budget (FJD)">
+    <button onclick="calculateRides()">Calculate Rides</button>
+    <div id="result"></div>
+  </div>
+
+  <!-- Weather forecast -->
+  <div class="box">
+    <h2>Today's Weather in Suva</h2>
+    <div id="weather">Loading weather...</div>
+  </div>
+
